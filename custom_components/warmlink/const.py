@@ -18,6 +18,9 @@ CONF_UPDATE_INTERVAL = "update_interval"
 API_TIMEOUT = 15
 DEFAULT_UPDATE_INTERVAL = 30
 
+MODE_STATE_CODE = "ModeState"
+CF_GROUP_STATE_CODE = "State_mode"
+
 DEFAULT_CODES = [
     "Power",
     "Mode",
@@ -33,4 +36,36 @@ DEFAULT_CODES = [
     "T39",
     "compensate_slope",
     "compensate_offset",
+    MODE_STATE_CODE,
+    CF_GROUP_STATE_CODE,
+    "R01",
+    "R03",
+    "T06",
+    "T07",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T15",
+    "T27",
+    "T28",
+    "T29",
+    "T31",
+    "T32",
+    "T33",
+    "T34",
+    "T35",
+    "T36",
+    "T37",
+    "T38",
+    "Fault1",
+    "Fault5",
+    "Fault6",
+    "Manual_Electric",
+    "PHEHeaterState",
+    "hanControl",
+    "O01~014",
+    "O01~023",
+    "MainBoard Version",
+    "code_version",
 ]

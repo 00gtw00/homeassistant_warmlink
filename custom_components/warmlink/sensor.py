@@ -1,37 +1,172 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
-from homeassistant.const import UnitOfElectricCurrent, UnitOfTemperature, UnitOfVolumeFlowRate
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfFrequency,
+    UnitOfTemperature,
+    UnitOfVolumeFlowRate,
+)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import CF_GROUP_STATE_CODE, DOMAIN, MODE_STATE_CODE
 from .coordinator import WarmlinkCoordinator
 
 
 @dataclass
 class WarmlinkSensorDescription(SensorEntityDescription):
     code: str = ""
+    requires_value: bool = True
+
+
+def _temperature(
+    key: str, name: str, code: str, *, target: bool = False
+) -> WarmlinkSensorDescription:
+    return WarmlinkSensorDescription(
+        key=key,
+        name=name,
+        code=code,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=None if target else SensorStateClass.MEASUREMENT,
+    )
+
+
+def _diagnostic(key: str, name: str, code: str) -> WarmlinkSensorDescription:
+    return WarmlinkSensorDescription(
+        key=key,
+        name=name,
+        code=code,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    )
 
 
 SENSORS: list[WarmlinkSensorDescription] = [
-    WarmlinkSensorDescription(key="outside", name="Outside", code="T04", native_unit_of_measurement=UnitOfTemperature.CELSIUS),
-    WarmlinkSensorDescription(key="inlet", name="Inlet", code="T02", native_unit_of_measurement=UnitOfTemperature.CELSIUS),
-    WarmlinkSensorDescription(key="outlet", name="Outlet", code="T01", native_unit_of_measurement=UnitOfTemperature.CELSIUS),
+    WarmlinkSensorDescription(key="outside", name="Outside", code="T04", native_unit_of_measurement=UnitOfTemperature.CELSIUS, requires_value=False),
+    WarmlinkSensorDescription(key="inlet", name="Inlet", code="T02", native_unit_of_measurement=UnitOfTemperature.CELSIUS, requires_value=False),
+    WarmlinkSensorDescription(key="outlet", name="Outlet", code="T01", native_unit_of_measurement=UnitOfTemperature.CELSIUS, requires_value=False),
     WarmlinkSensorDescription(
         key="flow",
         name="Flow",
         code="T39",
         native_unit_of_measurement=UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR,
         icon="mdi:water-pump",
+        requires_value=False,
     ),
-    WarmlinkSensorDescription(key="current", name="Current", code="InputCurrent1", native_unit_of_measurement=UnitOfElectricCurrent.AMPERE),
-    WarmlinkSensorDescription(key="curve_slope", name="Curve slope", code="compensate_slope"),
-    WarmlinkSensorDescription(key="curve_offset", name="Curve offset", code="compensate_offset"),
-    WarmlinkSensorDescription(key="mode", name="Mode", code="Mode"),
-    WarmlinkSensorDescription(key="silent", name="Silent", code="Manual-mute"),
+    WarmlinkSensorDescription(key="current", name="Current", code="InputCurrent1", native_unit_of_measurement=UnitOfElectricCurrent.AMPERE, requires_value=False),
+    WarmlinkSensorDescription(key="curve_slope", name="Curve slope", code="compensate_slope", requires_value=False),
+    WarmlinkSensorDescription(key="curve_offset", name="Curve offset", code="compensate_offset", requires_value=False),
+    WarmlinkSensorDescription(key="mode", name="Mode", code="Mode", requires_value=False),
+    WarmlinkSensorDescription(key="silent", name="Silent", code="Manual-mute", requires_value=False),
+    _temperature("coil_temperature", "Coil temperature", "T03"),
+    _temperature("suction_temperature", "Suction temperature", "T05"),
+    _temperature("antifreeze_temperature", "Antifreeze temperature", "T06"),
+    _temperature("buffer_temperature", "Buffer temperature", "T07"),
+    _temperature("dhw_temperature", "Hot water temperature", "T08"),
+    _temperature("room_temperature", "Room temperature", "T09"),
+    _temperature("evi_inlet_temperature", "EVI inlet temperature", "T10"),
+    _temperature("evi_outlet_temperature", "EVI outlet temperature", "T11"),
+    _temperature("discharge_temperature", "Discharge temperature", "T12"),
+    _temperature("inverter_protection_temperature", "Inverter protection temperature", "T33"),
+    _temperature("inverter_temperature", "Inverter temperature", "T38"),
+    _temperature("dhw_target", "Hot water target", "R01", target=True),
+    _temperature("heating_target", "Heating target", "R02", target=True),
+    _temperature("cooling_target", "Cooling target", "R03", target=True),
+    WarmlinkSensorDescription(
+        key="fan_1_speed",
+        name="Fan 1 speed",
+        code="T27",
+        native_unit_of_measurement="rpm",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:fan",
+    ),
+    WarmlinkSensorDescription(
+        key="fan_2_speed",
+        name="Fan 2 speed",
+        code="T28",
+        native_unit_of_measurement="rpm",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:fan",
+    ),
+    WarmlinkSensorDescription(
+        key="fan_target_speed",
+        name="Fan target speed",
+        code="T29",
+        native_unit_of_measurement="rpm",
+        icon="mdi:fan",
+    ),
+    WarmlinkSensorDescription(
+        key="compressor_frequency",
+        name="Compressor frequency",
+        code="T31",
+        device_class=SensorDeviceClass.FREQUENCY,
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    WarmlinkSensorDescription(
+        key="max_driver_frequency",
+        name="Maximum driver frequency",
+        code="T32",
+        device_class=SensorDeviceClass.FREQUENCY,
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+    ),
+    WarmlinkSensorDescription(
+        key="ac_input_voltage",
+        name="AC input voltage",
+        code="T34",
+        device_class=SensorDeviceClass.VOLTAGE,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    WarmlinkSensorDescription(
+        key="ac_input_current",
+        name="AC input current",
+        code="T35",
+        device_class=SensorDeviceClass.CURRENT,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    WarmlinkSensorDescription(
+        key="compressor_phase_current",
+        name="Compressor phase current",
+        code="T36",
+        device_class=SensorDeviceClass.CURRENT,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    WarmlinkSensorDescription(
+        key="dc_bus_voltage",
+        name="DC bus voltage",
+        code="T37",
+        device_class=SensorDeviceClass.VOLTAGE,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _diagnostic("mode_state_raw", "ModeState raw", MODE_STATE_CODE),
+    _diagnostic("cf_group_state_raw", "State_mode raw", CF_GROUP_STATE_CODE),
+    _diagnostic("fault_1_raw", "Fault1 raw", "Fault1"),
+    _diagnostic("fault_5_raw", "Fault5 raw", "Fault5"),
+    _diagnostic("fault_6_raw", "Fault6 raw", "Fault6"),
+    _diagnostic("pressure_raw", "Pressure raw", "T15"),
+    _diagnostic("manual_electric_raw", "Manual electric setting raw", "Manual_Electric"),
+    _diagnostic("phe_heater_raw", "PHEHeaterState raw", "PHEHeaterState"),
+    _diagnostic("controller_flags_raw", "Controller flags raw", "hanControl"),
+    _diagnostic("outputs_14_raw", "Output status 1–14", "O01~014"),
+    _diagnostic("outputs_23_raw", "Output status 1–23", "O01~023"),
+    _diagnostic("mainboard_version", "Mainboard version", "MainBoard Version"),
+    _diagnostic("firmware_code", "Firmware code", "code_version"),
 ]
 
 
@@ -72,11 +207,20 @@ class WarmlinkSensor(CoordinatorEntity[WarmlinkCoordinator], SensorEntity):
         if value is None or value == "":
             return None
         if self.entity_description.native_unit_of_measurement:
+            if isinstance(value, bool):
+                return None
             try:
-                return float(value)
+                number = float(value)
             except (TypeError, ValueError):
                 return None
+            return number if isfinite(number) else None
         return str(value)
+
+    @property
+    def available(self) -> bool:
+        return super().available and (
+            not self.entity_description.requires_value or self.native_value is not None
+        )
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
