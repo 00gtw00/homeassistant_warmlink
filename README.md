@@ -1,27 +1,25 @@
-# HomeAssistant Warmlink Integration 
-Warmlink is a custom Home Assistant integration for Warmlink/LinkedGo heat pumps. It logs in to the cloud, reads status and temperatures (Outlet is current temp), lets you set target temperature, and turn heating on/off. Use the main cloud account in HA; the mobile app should use a separate email with a shared Home to avoid single-login kicks. OK!!
+# WarmLink for Home Assistant
 
+Control and monitor a WarmLink or Linked‑Go heat pump in Home Assistant through the WarmLink cloud.
 
-# Warmlink CLI
+**Current version [0.2.1](https://github.com/00gtw00/homeassistant_warmlink/releases/tag/v0.2.1)** · [Install or update](#install-or-update) · [Device telemetry](#device-telemetry) · [Connection recovery](#connection-recovery)
 
-Minimal CLI for diagnostics of Warmlink/LinkedGo cloud endpoints.
+- **Heat pump control** with power on and off and a heating temperature setpoint.
+- **Live readings** for water and refrigerant temperatures, flow, pressure, compressor frequency, fan speed and electrical measurements.
+- **Operating states** for heater stages, pumps, valves and defrost on compatible controllers.
+- **Automatic recovery** after an expired cloud session or three minutes of failed polls.
+- **Diagnostics** for checking which readings your controller supplies.
 
-## Home Assistant (custom component)
+## Install or update
 
-This repo includes a simple HA custom component in `custom_components/warmlink`.
+1. Download the [0.2.1 source ZIP](https://github.com/00gtw00/homeassistant_warmlink/archive/refs/tags/v0.2.1.zip).
+2. Extract it and copy `custom_components/warmlink` to `custom_components` in your Home Assistant configuration directory. For an update, replace the files in the existing WarmLink folder.
+3. Restart Home Assistant.
+4. On a new installation, open **Settings → Devices & services → Add integration**, select **WarmLink**, and sign in.
 
-Install:
+## Account setup
 
-1) Copy `custom_components/warmlink` into your HA config `custom_components/`.
-2) Restart Home Assistant.
-3) Add integration: Settings -> Devices & Services -> Add Integration -> Warmlink.
-
-Notes:
-
-- Use the main account where the heat pump was originally added.
-- The mobile app should use a different email and a shared "home" invitation to avoid single-login kicks.
-- Climate entity uses Outlet temperature (`T02`) as current temperature and `R02` as target.
-- Power ON/OFF and temperature set are supported from the climate entity.
+WarmLink allows one active session per account. Use the account that owns the heat pump in Home Assistant, then share its home with a second account for the mobile app.
 
 ## Device telemetry
 
@@ -50,12 +48,3 @@ The temperature and relay labels were checked on the WarmLink Android 3.5.1 **Ru
 ## Connection recovery
 
 When WarmLink rejects an existing cloud session, the integration signs in again and retries the read once. If polling keeps failing for three minutes, Home Assistant reloads the WarmLink config entry once during that outage. Home Assistant handles setup retries while the cloud remains unreachable. A device reported as offline by a responding cloud service is a valid status, as are readings that repeat the previous values.
-
-## Account requirement (important)
-
-The Warmlink cloud supports a single active login per account. To avoid getting logged out
-on the phone when HA logs in:
-
-1) Use the main account (where the heat pump was originally added) for Home Assistant.
-2) Use a different email for the mobile app.
-3) From the main account, share the "home" with the mobile account and accept the invitation.
