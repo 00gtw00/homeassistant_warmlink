@@ -74,8 +74,18 @@ class WarmlinkApi:
                 json=json_data,
                 timeout=API_TIMEOUT,
             ) as resp:
-                return await resp.json(content_type=None)
-        except (ClientError, ValueError):
+                data = await resp.json(content_type=None) if resp.status < 400 else {}
+                if not isinstance(data, dict):
+                    return {}
+                if resp.status in (401, 403) or str(data.get("error_code")) == "-100":
+                    rejected_token = headers.get("x-token")
+                    if rejected_token and rejected_token == self._token:
+                        self._token = None
+                    return {}
+                if data.get("isReusltSuc", data.get("isResultSuc")) is False:
+                    return {}
+                return data
+        except (ClientError, TimeoutError, ValueError):
             return {}
 
     async def login(self) -> str | None:

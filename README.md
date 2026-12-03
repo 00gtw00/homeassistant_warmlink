@@ -47,6 +47,10 @@ The raw diagnostics include `ModeState`, `State_mode`, heater-related settings, 
 
 The temperature and relay labels were checked on the WarmLink Android 3.5.1 **Runtime parameters** screen and against the [WarmLink field descriptions](https://github.com/srbjessen/ha-warmlink/blob/main/custom_components/warmlink/translations/sensor_en.json). The [CF Group defrost mapping](https://github.com/Afraskai/cfgroup/blob/d597b0dff9c82f08860fb267986e432381fb272a/custom_components/cfgroup_heatpump/api.py#L146-L148) applies to `State_mode`. The two similarly named state fields can differ across controllers. Use the reversing valve, fan, and compressor readings as additional observations while validating defrost on other controllers.
 
+## Connection recovery
+
+When WarmLink rejects an existing cloud session, the integration signs in again and retries the read once. If polling keeps failing for three minutes, Home Assistant reloads the WarmLink config entry once during that outage. Home Assistant handles setup retries while the cloud remains unreachable. A device reported as offline by a responding cloud service is a valid status, as are readings that repeat the previous values.
+
 ## Account requirement (important)
 
 The Warmlink cloud supports a single active login per account. To avoid getting logged out

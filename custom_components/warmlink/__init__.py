@@ -30,7 +30,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         typ=entry.data["type"],
     )
     update_interval = entry.data.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
-    coordinator = WarmlinkCoordinator(hass, api, update_interval=update_interval)
+    coordinator = WarmlinkCoordinator(hass, entry, api, update_interval=update_interval)
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})
