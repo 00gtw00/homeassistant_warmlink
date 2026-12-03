@@ -10,7 +10,7 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CF_GROUP_STATE_CODE, DOMAIN
+from .const import CF_GROUP_STATE_CODE, DOMAIN, RELAY_OUTPUTS
 from .coordinator import WarmlinkCoordinator
 
 
@@ -36,6 +36,10 @@ BINARY_SENSORS: list[WarmlinkBinaryDescription] = [
         active_value="17",
         device_class=BinarySensorDeviceClass.RUNNING,
         icon="mdi:snowflake-melt",
+    ),
+    *(
+        WarmlinkBinaryDescription(key=key, name=name, protocol_code=code)
+        for code, (key, name) in RELAY_OUTPUTS.items()
     ),
 ]
 
@@ -81,7 +85,10 @@ class WarmlinkBinarySensor(CoordinatorEntity[WarmlinkCoordinator], BinarySensorE
             code = str(value).strip()
             if not (code.isascii() and code.isdecimal()):
                 return None
-            return (code.lstrip("0") or "0") == self.entity_description.active_value
+            code = code.lstrip("0") or "0"
+            if self.entity_description.protocol_code in RELAY_OUTPUTS and code not in ("0", "1"):
+                return None
+            return code == self.entity_description.active_value
         if self.entity_description.key == "fault":
             val = status.get("isFault")
             if val is None:
